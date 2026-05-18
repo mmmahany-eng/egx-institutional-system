@@ -1,59 +1,33 @@
-from config import DAILY_PRICES_FILE, REPORTS_DIR
-from engines.data_loader import load_daily_prices
-from engines.feature_engineering import add_core_features
-from engines.seasonality_engine import SeasonalityEngine
-from engines.stock_dna_engine import StockDNAEngine
-from engines.ranking_model import RankingModel
-from engines.database import save_dataframe
-from engines.reporting import write_daily_report
-from engines.exclusion_filter import apply_exclusions
-from engines.explosion_engine import ExplosionEngine
-from engines.execution_engine import ExecutionEngine
+from config import BASE_DIR, DAILY_PRICES_FILE, REPORTS_DIR
+from engines.source_registry import enabled_sources
+from engines.data_quality import DataQuality
+from data_collectors.manual_csv_collector import ManualCSVCollector
+
+SOURCES_FILE = BASE_DIR / "config" / "sources.json"
+SECTOR_MAP_FILE = BASE_DIR / "config" / "sectors.json"
 
 def main():
-    df = load_daily_prices(DAILY_PRICES_FILE)
-    df = add_core_features(df)
-    df = ExplosionEngine(df).add_explosion_features()
+    sources = enabled_sources(SOURCES_FILE)
+    collected = None
 
-    seasonality_df = SeasonalityEngine(df).build_monthly_scores()
-    dna_df = StockDNAEngine(df).build_dna()
+    for source in sources:
+        if source["type"] == "csv_folder":
+            collector = ManualCSVCollector(
+                imports_dir=BASE_DIR / source["path"],
+                output_file=DAILY_PRICES_FILE,
+                sector_map_file=SECTOR_MAP_FILE,
+            )
+            collected = collector.collect()
 
-    latest_date = df["date"].max()
-    latest_df = df[df["date"] == latest_date].copy()
-    current_month = latest_date.month
-
-    ranked = RankingModel().rank(
-        latest_df=latest_df,
-        seasonality_df=seasonality_df,
-        dna_df=dna_df,
-        current_month=current_month,
-    )
-
-    ranked = apply_exclusions(ranked)
-    ranked = ExecutionEngine().build_execution_plan(ranked)
+    if collected is None:
+        raise RuntimeError("No enabled collector produced data.")
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    quality = DataQuality(collected).run_daily_checks()
+    quality.to_csv(REPORTS_DIR / "data_quality_report.csv", index=False)
 
-    df.to_csv(REPORTS_DIR / "processed_daily_prices.csv", index=False)
-    seasonality_df.to_csv(REPORTS_DIR / "seasonality_v2.csv", index=False)
-    dna_df.to_csv(REPORTS_DIR / "stock_dna_v1.csv", index=False)
-    ranked.to_csv(REPORTS_DIR / "daily_watchlist.csv", index=False)
-    write_daily_report(ranked, REPORTS_DIR / "daily_watchlist_report.md")
-
-    save_dataframe(df, "daily_prices")
-    save_dataframe(seasonality_df, "seasonality")
-    save_dataframe(dna_df, "stock_dna")
-    save_dataframe(ranked, "daily_watchlist")
-
-    print("EGX Institutional System v5 completed.")
-    print(f"Latest date: {latest_date.date()}")
-    cols = [
-        "symbol", "sector", "close", "rvol", "close_quality",
-        "explosion_type", "explosion_score", "final_score",
-        "entry_zone_low", "entry_zone_high", "stop_loss",
-        "target_1", "target_2", "decision"
-    ]
-    print(ranked[[c for c in cols if c in ranked.columns]].head(10).to_string(index=False))
+    print("Data collection completed.")
+    print(quality.to_string(index=False))
 
 if __name__ == "__main__":
     main()

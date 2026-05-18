@@ -1,29 +1,24 @@
-# Cloud Deployment Guide v15
+import pandas as pd
+from pathlib import Path
 
-## Main file
-```text
-cloud_app.py
-```
+DEFAULT_WEIGHTS = {
+    "seasonality_score": 0.20,
+    "dna_score": 0.20,
+    "rvol": 0.20,
+    "close_quality": 0.15,
+    "sector_momentum": 0.10,
+    "explosion_score": 0.15,
+}
 
-## TradingView Workflow
-Current safest workflow:
-1. Export CSV from TradingView.
-2. Upload it in the dashboard.
-3. Or upload files into:
-```text
-data/tradingview/daily_exports/
-data/tradingview/intraday_exports/
-```
-4. Run:
-```bash
-python tradingview_pipeline.py
-```
+def load_weights(path: Path | None = None) -> dict:
+    if path is None or not path.exists():
+        return DEFAULT_WEIGHTS
 
-## Direct TradingView API
-Not included as a live API dependency because TradingView does not offer a simple free official API for full EGX historical/intraday/movers access.
+    df = pd.read_csv(path)
+    if "feature" not in df.columns or "suggested_weight" not in df.columns:
+        return DEFAULT_WEIGHTS
 
-## Next Upgrade v16
-- Supabase / Postgres persistent cloud DB
-- Scheduled jobs
-- Automatic ingestion from allowed providers
-- Optional browser automation workflow
+    weights = dict(zip(df["feature"], df["suggested_weight"]))
+    merged = DEFAULT_WEIGHTS.copy()
+    merged.update({k: float(v) for k, v in weights.items() if pd.notna(v)})
+    return merged

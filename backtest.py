@@ -1,50 +1,56 @@
-from config import DAILY_PRICES_FILE, REPORTS_DIR
-from engines.data_loader import load_daily_prices
-from engines.feature_engineering import add_core_features
-from engines.seasonality_engine import SeasonalityEngine
-from engines.stock_dna_engine import StockDNAEngine
-from engines.ranking_model import RankingModel
+from pathlib import Path
+import pandas as pd
+import numpy as np
 
-def run_backtest(top_n=5):
-    df = load_daily_prices(DAILY_PRICES_FILE)
-    df = add_core_features(df)
-    df["next_day_return_pct"] = df.groupby("symbol")["close"].shift(-1) / df["close"] * 100 - 100
+TRADE_COLUMNS = [
+    "date", "symbol", "side", "entry_price", "exit_price", "quantity",
+    "entry_time", "exit_time", "setup", "reason", "result_notes"
+]
 
-    all_results = []
+def load_trades(path: Path) -> pd.DataFrame:
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(columns=TRADE_COLUMNS).to_csv(path, index=False)
 
-    for current_date in sorted(df["date"].unique()):
-        historical = df[df["date"] <= current_date].copy()
-        latest = historical[historical["date"] == current_date].copy()
+    df = pd.read_csv(path)
+    for col in TRADE_COLUMNS:
+        if col not in df.columns:
+            df[col] = None
+    return df[TRADE_COLUMNS]
 
-        if latest.empty:
-            continue
+def enrich_trades(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
 
-        seasonality = SeasonalityEngine(historical).build_monthly_scores()
-        dna = StockDNAEngine(historical).build_dna()
-        current_month = latest["date"].iloc[0].month
+    df["entry_price"] = pd.to_numeric(df["entry_price"], errors="coerce")
+    df["exit_price"] = pd.to_numeric(df["exit_price"], errors="coerce")
+    df["quantity"] = pd.to_numeric(df["quantity"], errors="coerce").fillna(0)
 
-        ranked = RankingModel().rank(latest, seasonality, dna, current_month)
-        ranked = ranked.head(top_n)
-        all_results.append(ranked)
+    df["pnl"] = np.where(
+        df["side"].astype(str).str.lower() == "buy",
+        (df["exit_price"] - df["entry_price"]) * df["quantity"],
+        (df["entry_price"] - df["exit_price"]) * df["quantity"]
+    )
 
-    if not all_results:
-        print("No backtest results.")
-        return
+    df["return_pct"] = np.where(
+        df["entry_price"] > 0,
+        ((df["exit_price"] - df["entry_price"]) / df["entry_price"]) * 100,
+        0
+    )
 
-    results = __import__("pandas").concat(all_results, ignore_index=True)
-    summary = results.groupby("date").agg(
-        avg_next_day_return_pct=("next_day_return_pct", "mean"),
-        best_return_pct=("next_day_return_pct", "max"),
-        worst_return_pct=("next_day_return_pct", "min"),
-        picks=("symbol", "count")
+    df["win"] = df["pnl"] > 0
+    return df
+
+def summarize_trades(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return pd.DataFrame()
+
+    enriched = enrich_trades(df)
+
+    summary = enriched.groupby("date").agg(
+        trades=("symbol", "count"),
+        total_pnl=("pnl", "sum"),
+        avg_return_pct=("return_pct", "mean"),
+        win_rate_pct=("win", lambda x: x.mean() * 100),
     ).reset_index()
 
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    results.to_csv(REPORTS_DIR / "backtest_picks.csv", index=False)
-    summary.to_csv(REPORTS_DIR / "backtest_summary.csv", index=False)
-
-    print("Backtest completed.")
-    print(summary.to_string(index=False))
-
-if __name__ == "__main__":
-    run_backtest()
+    return summary

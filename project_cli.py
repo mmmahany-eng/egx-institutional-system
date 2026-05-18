@@ -1,42 +1,54 @@
-import argparse
-import subprocess
-import sys
-from pathlib import Path
+CREATE TABLE IF NOT EXISTS daily_prices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    sector TEXT,
+    open REAL,
+    high REAL,
+    low REAL,
+    close REAL,
+    volume REAL,
+    daily_range_pct REAL,
+    close_quality REAL,
+    rvol REAL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-BASE_DIR = Path(__file__).resolve().parent
+CREATE TABLE IF NOT EXISTS stock_dna (
+    symbol TEXT PRIMARY KEY,
+    sector TEXT,
+    avg_daily_range_pct REAL,
+    avg_volume REAL,
+    volatility_pct REAL,
+    trend_type TEXT,
+    liquidity_quality TEXT,
+    continuation_behavior TEXT,
+    risk_level TEXT,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-def run(cmd):
-    proc = subprocess.run([sys.executable] + cmd, cwd=BASE_DIR)
-    raise SystemExit(proc.returncode)
+CREATE TABLE IF NOT EXISTS seasonality (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    symbol TEXT NOT NULL,
+    month INTEGER NOT NULL,
+    avg_return_pct REAL,
+    win_rate_pct REAL,
+    explosion_rate_pct REAL,
+    seasonality_score REAL,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-def main():
-    parser = argparse.ArgumentParser(description="EGX Institutional System CLI")
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    sub.add_parser("full")
-    sub.add_parser("daily")
-    sub.add_parser("intraday")
-    sub.add_parser("dashboard")
-    sub.add_parser("collect")
-    sub.add_parser("risk")
-    sub.add_parser("learn")
-
-    args = parser.parse_args()
-
-    if args.command == "full":
-        run(["run_pipeline.py", "--mode", "full"])
-    elif args.command == "daily":
-        run(["run_pipeline.py", "--mode", "daily"])
-    elif args.command == "intraday":
-        run(["run_pipeline.py", "--mode", "intraday", "--skip-import"])
-    elif args.command == "collect":
-        run(["collect_data.py"])
-    elif args.command == "risk":
-        run(["risk_allocation.py"])
-    elif args.command == "learn":
-        run(["learning_loop.py"])
-    elif args.command == "dashboard":
-        subprocess.run(["streamlit", "run", "dashboard/app.py"], cwd=BASE_DIR)
-
-if __name__ == "__main__":
-    main()
+CREATE TABLE IF NOT EXISTS daily_watchlist (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    final_score REAL,
+    seasonality_score REAL,
+    dna_score REAL,
+    rvol REAL,
+    close_quality REAL,
+    sector_momentum REAL,
+    decision TEXT,
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);

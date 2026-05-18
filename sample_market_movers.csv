@@ -1,0 +1,2 @@
+date,symbol,side,entry_price,exit_price,quantity,entry_time,exit_time,setup,reason,result_notes
+2026-05-18,OIH,buy,1.60,1.64,10000,10:05:00,11:20:00,Ignition Buy Watch,Sample trade,

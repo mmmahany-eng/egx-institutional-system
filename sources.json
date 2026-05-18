@@ -1,0 +1,10 @@
+{
+  "capital": 20000,
+  "max_risk_per_trade_pct": 1.5,
+  "max_position_pct": 30,
+  "max_total_exposure_pct": 85,
+  "min_liquidity_volume": 1000000,
+  "max_daily_volume_participation_pct": 2.0,
+  "priority_score_threshold": 70,
+  "watch_score_threshold": 55
+}

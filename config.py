@@ -1,16 +1,41 @@
 from pathlib import Path
+import pandas as pd
 
-BASE_DIR = Path(__file__).resolve().parent
-RAW_DATA_DIR = BASE_DIR / "data" / "raw"
-PROCESSED_DATA_DIR = BASE_DIR / "data" / "processed"
-DATABASE_DIR = BASE_DIR / "databases"
-REPORTS_DIR = BASE_DIR / "reports"
+def check_file_exists(path: Path, required: bool = True) -> dict:
+    exists = path.exists()
+    status = "ok" if exists else ("error" if required else "warning")
+    return {
+        "check": f"file_exists:{path.name}",
+        "path": str(path),
+        "status": status,
+        "message": "exists" if exists else "missing",
+    }
 
-DAILY_PRICES_FILE = RAW_DATA_DIR / "daily_prices.csv"
-DATABASE_FILE = DATABASE_DIR / "egx_system.sqlite"
+def check_csv_columns(path: Path, required_columns: list[str], required: bool = True) -> dict:
+    if not path.exists():
+        return {
+            "check": f"csv_columns:{path.name}",
+            "path": str(path),
+            "status": "error" if required else "warning",
+            "message": "file missing",
+        }
 
-CURRENT_MONTH_WEIGHT = 0.25
-DNA_WEIGHT = 0.25
-RVOL_WEIGHT = 0.20
-CLOSE_QUALITY_WEIGHT = 0.15
-SECTOR_MOMENTUM_WEIGHT = 0.15
+    try:
+        df = pd.read_csv(path, nrows=5)
+        missing = [c for c in required_columns if c not in df.columns]
+        return {
+            "check": f"csv_columns:{path.name}",
+            "path": str(path),
+            "status": "ok" if not missing else "error",
+            "message": "ok" if not missing else f"missing columns: {missing}",
+        }
+    except Exception as exc:
+        return {
+            "check": f"csv_columns:{path.name}",
+            "path": str(path),
+            "status": "error",
+            "message": str(exc),
+        }
+
+def summarize_checks(checks: list[dict]) -> bool:
+    return not any(c["status"] == "error" for c in checks)

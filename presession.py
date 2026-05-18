@@ -1,51 +1,122 @@
-from config import DAILY_PRICES_FILE, REPORTS_DIR, BASE_DIR
-from engines.data_loader import load_daily_prices
-from engines.feature_engineering import add_core_features
-from engines.seasonality_engine import SeasonalityEngine
-from engines.stock_dna_engine import StockDNAEngine
-from engines.ranking_model import RankingModel
-from engines.exclusion_filter import apply_exclusions
-from engines.manual_exclusions import load_manual_exclusions
-from engines.explosion_engine import ExplosionEngine
-from engines.execution_engine import ExecutionEngine
+CREATE TABLE IF NOT EXISTS egx_universe (
+    symbol TEXT PRIMARY KEY,
+    company_name TEXT,
+    sector TEXT,
+    active INTEGER DEFAULT 1,
+    priority TEXT,
+    notes TEXT,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-def main():
-    df = load_daily_prices(DAILY_PRICES_FILE)
-    df = add_core_features(df)
-    df = ExplosionEngine(df).add_explosion_features()
+CREATE TABLE IF NOT EXISTS daily_runs (
+    run_id TEXT PRIMARY KEY,
+    run_timestamp TEXT,
+    latest_market_date TEXT,
+    rows_count INTEGER,
+    symbols_count INTEGER,
+    notes TEXT
+);
 
-    latest_date = df["date"].max()
-    latest_df = df[df["date"] == latest_date].copy()
-    current_month = latest_date.month
+CREATE TABLE IF NOT EXISTS persistent_daily_prices (
+    run_id TEXT,
+    date TEXT,
+    symbol TEXT,
+    sector TEXT,
+    open REAL,
+    high REAL,
+    low REAL,
+    close REAL,
+    volume REAL,
+    daily_range_pct REAL,
+    close_quality REAL,
+    rvol REAL,
+    daily_return_pct REAL,
+    month INTEGER,
+    explosion_score REAL,
+    explosion_type TEXT
+);
 
-    seasonality_df = SeasonalityEngine(df).build_monthly_scores()
-    dna_df = StockDNAEngine(df).build_dna()
+CREATE TABLE IF NOT EXISTS persistent_watchlist (
+    run_id TEXT,
+    date TEXT,
+    symbol TEXT,
+    sector TEXT,
+    close REAL,
+    volume REAL,
+    rvol REAL,
+    close_quality REAL,
+    seasonality_score REAL,
+    dna_score REAL,
+    sector_momentum REAL,
+    explosion_score REAL,
+    explosion_type TEXT,
+    final_score REAL,
+    decision TEXT,
+    entry_zone_low REAL,
+    entry_zone_high REAL,
+    stop_loss REAL,
+    target_1 REAL,
+    target_2 REAL,
+    execution_rule TEXT
+);
 
-    ranked = RankingModel().rank(latest_df, seasonality_df, dna_df, current_month)
-    ranked = apply_exclusions(ranked)
+CREATE TABLE IF NOT EXISTS persistent_risk_allocation (
+    run_id TEXT,
+    symbol TEXT,
+    close REAL,
+    stop_loss REAL,
+    suggested_qty REAL,
+    position_value REAL,
+    trade_risk_value REAL,
+    capital_allocation_pct REAL,
+    risk_allocation_pct REAL,
+    risk_decision TEXT
+);
 
-    manual_excluded = load_manual_exclusions(BASE_DIR / "config" / "exclusions.csv")
-    if manual_excluded:
-        mask = ranked["symbol"].astype(str).str.upper().isin(manual_excluded)
-        ranked.loc[mask, "decision"] = "Avoid"
-        ranked.loc[mask, "excluded_reason"] = ranked.loc[mask, "excluded_reason"].fillna("") + "Manual exclusion; "
+CREATE TABLE IF NOT EXISTS persistent_stock_dna (
+    run_id TEXT,
+    symbol TEXT,
+    sector TEXT,
+    avg_daily_range_pct REAL,
+    avg_volume REAL,
+    volatility_pct REAL,
+    trend_type TEXT,
+    liquidity_quality TEXT,
+    dna_score REAL
+);
 
-    ranked = ExecutionEngine().build_execution_plan(ranked)
+CREATE TABLE IF NOT EXISTS persistent_seasonality (
+    run_id TEXT,
+    symbol TEXT,
+    month INTEGER,
+    avg_return_pct REAL,
+    win_rate_pct REAL,
+    explosion_rate_pct REAL,
+    seasonality_score REAL
+);
 
-    presession = ranked[
-        ranked["decision"].isin(["Priority Watch / Possible Entry", "Watch"])
-    ].copy()
+CREATE TABLE IF NOT EXISTS persistent_intraday_signals (
+    run_id TEXT,
+    datetime TEXT,
+    symbol TEXT,
+    timeframe TEXT,
+    close REAL,
+    vwap REAL,
+    intraday_rvol REAL,
+    bar_close_quality REAL,
+    ignition_score REAL,
+    intraday_signal TEXT
+);
 
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    presession.to_csv(REPORTS_DIR / "presession_watchlist.csv", index=False)
-
-    print("Pre-session watchlist generated.")
-    cols = [
-        "symbol", "sector", "close", "rvol", "close_quality",
-        "explosion_type", "final_score", "entry_zone_low",
-        "entry_zone_high", "stop_loss", "target_1", "target_2", "decision"
-    ]
-    print(presession[[c for c in cols if c in presession.columns]].head(15).to_string(index=False))
-
-if __name__ == "__main__":
-    main()
+CREATE TABLE IF NOT EXISTS persistent_trade_journal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trade_date TEXT,
+    symbol TEXT,
+    side TEXT,
+    entry_price REAL,
+    exit_price REAL,
+    quantity REAL,
+    setup TEXT,
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);

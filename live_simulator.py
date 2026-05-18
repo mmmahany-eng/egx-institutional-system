@@ -1,32 +1,29 @@
-from config import BASE_DIR, REPORTS_DIR
-from pathlib import Path
-import pandas as pd
-from engines.intraday_loader import load_intraday_prices
-from engines.intraday_engine import IntradayEngine
-from engines.live_session_simulator import LiveSessionSimulator
+# Cloud Deployment Guide v15
 
-INTRADAY_FILE = BASE_DIR / "data" / "raw" / "intraday_prices.csv"
-WATCHLIST_FILE = REPORTS_DIR / "daily_watchlist.csv"
+## Main file
+```text
+cloud_app.py
+```
 
-def main():
-    raw = load_intraday_prices(INTRADAY_FILE)
-    intraday = IntradayEngine(raw).add_intraday_features()
+## TradingView Workflow
+Current safest workflow:
+1. Export CSV from TradingView.
+2. Upload it in the dashboard.
+3. Or upload files into:
+```text
+data/tradingview/daily_exports/
+data/tradingview/intraday_exports/
+```
+4. Run:
+```bash
+python tradingview_pipeline.py
+```
 
-    watchlist = pd.read_csv(WATCHLIST_FILE) if WATCHLIST_FILE.exists() else None
+## Direct TradingView API
+Not included as a live API dependency because TradingView does not offer a simple free official API for full EGX historical/intraday/movers access.
 
-    signals = LiveSessionSimulator(intraday, watchlist).generate_session_signals()
-
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    signals.to_csv(REPORTS_DIR / "live_session_signals.csv", index=False)
-
-    cols = [
-        "datetime", "symbol", "timeframe", "close", "vwap",
-        "intraday_rvol", "bar_close_quality", "ignition_score",
-        "decision", "inside_entry_zone", "sim_signal",
-        "entry_zone_low", "entry_zone_high", "stop_loss", "target_1", "target_2"
-    ]
-    print("Live Session Simulator v7 completed.")
-    print(signals[[c for c in cols if c in signals.columns]].head(30).to_string(index=False))
-
-if __name__ == "__main__":
-    main()
+## Next Upgrade v16
+- Supabase / Postgres persistent cloud DB
+- Scheduled jobs
+- Automatic ingestion from allowed providers
+- Optional browser automation workflow
