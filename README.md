@@ -1,47 +1,45 @@
-# EGX Institutional Trading System v13 — Cloud Web Dashboard Ready
+# EGX Institutional Trading System v14 — Real EGX Universe + Persistent Database
 
-This version is prepared for online deployment as a web dashboard.
+## v14 Adds
+- EGX Universe starter database
+- Persistent SQLite database
+- Saved daily runs
+- Saved watchlists
+- Saved risk allocation
+- Saved Stock DNA
+- Saved Seasonality
+- Saved intraday/live signals
+- Persistent Journal tables
+- Database Browser tab in dashboard
+- Cloud app can append runs to SQLite during the session
+- Local app keeps database file permanently
 
-## Goal
-Open the EGX dashboard from any device by URL, without installing anything locally.
-
-## Best Deployment Option
-Streamlit Cloud.
-
-## Deploy Steps
-1. Create a GitHub repository.
-2. Upload this project.
-3. Go to Streamlit Cloud.
-4. New app.
-5. Select the repository.
-6. Main file:
+## Main Cloud File
 ```text
 cloud_app.py
 ```
-7. Deploy.
 
-## What the Cloud App Supports
-- Upload daily OHLCV CSV from the browser
-- Upload intraday CSV from the browser
-- Run the full ranking engine online
-- See:
-  - Daily Ranking
-  - Execution Plan
-  - Risk Allocation
-  - Intraday Signals
-  - Stock DNA
-  - Seasonality
-  - Data Quality
-
-## Required Daily CSV Columns
+## Main Local Dashboard
 ```text
-date,symbol,open,high,low,close,volume,sector
+dashboard/app.py
 ```
 
-## Required Intraday CSV Columns
+## Universe File
 ```text
-datetime,symbol,open,high,low,close,volume,timeframe
+data/reference/egx_universe.csv
 ```
 
-## Important
-This cloud version uses uploaded files inside the session. For persistent database/history, connect cloud storage or a database later.
+You can edit/add symbols anytime.
+
+## Persistent DB
+```text
+databases/egx_persistent.sqlite
+```
+
+## Important Cloud Note
+On Streamlit Cloud, local SQLite persistence may reset when the app restarts.  
+For true permanent cloud persistence, v15 should connect to:
+- Supabase
+- Neon Postgres
+- Google Sheets
+- S3/R2 object storage

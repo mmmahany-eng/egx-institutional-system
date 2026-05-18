@@ -16,6 +16,7 @@ from engines.risk_engine import RiskEngine, DEFAULT_RISK_CONFIG
 from engines.data_quality import DataQuality
 from engines.intraday_engine import IntradayEngine
 from engines.live_session_simulator import LiveSessionSimulator
+from engines.persistent_db import persist_run, init_persistent_db, table_names, read_df, seed_universe
 
 st.set_page_config(
     page_title="EGX Institutional System Cloud",
@@ -132,6 +133,7 @@ with st.sidebar:
     max_position = st.number_input("Max position %", min_value=1.0, max_value=100.0, value=float(DEFAULT_RISK_CONFIG["max_position_pct"]), step=1.0)
     min_volume = st.number_input("Min liquidity volume", min_value=0.0, value=float(DEFAULT_RISK_CONFIG["min_liquidity_volume"]), step=100000.0)
 
+    save_to_db = st.checkbox("Save this run to persistent SQLite DB", value=True)
     run_button = st.button("Run Cloud Engine", type="primary")
 
 risk_config = DEFAULT_RISK_CONFIG.copy()
@@ -157,9 +159,24 @@ if run_button or daily_file is not None:
         seasonality = result["seasonality"]
         dna = result["dna"]
 
+        if save_to_db:
+            try:
+                init_persistent_db()
+                seed_universe()
+                run_id = persist_run(
+                    processed=result["processed"],
+                    watchlist=watchlist,
+                    risk=risk,
+                    dna=dna,
+                    seasonality=seasonality,
+                )
+                st.success(f"Run saved to persistent DB: {run_id}")
+            except Exception as db_exc:
+                st.warning(f"Dashboard ran successfully, but DB save failed: {db_exc}")
+
         tabs = st.tabs([
             "Overview", "Daily Ranking", "Execution Plan", "Risk Allocation",
-            "Intraday", "Stock DNA", "Seasonality", "Data Quality", "Downloads"
+            "Intraday", "Stock DNA", "Seasonality", "Data Quality", "Database", "Downloads"
         ])
 
         with tabs[0]:
@@ -236,6 +253,24 @@ if run_button or daily_file is not None:
             st.dataframe(quality, use_container_width=True)
 
         with tabs[8]:
+            st.subheader("Persistent Database Browser")
+            try:
+                init_persistent_db()
+                tables = table_names()
+                selected_table = st.selectbox("Select table", tables)
+                if selected_table:
+                    db_df = read_df(selected_table)
+                    st.dataframe(db_df.tail(500), use_container_width=True)
+                    st.download_button(
+                        f"Download {selected_table}.csv",
+                        db_df.to_csv(index=False).encode("utf-8"),
+                        file_name=f"{selected_table}.csv",
+                        mime="text/csv"
+                    )
+            except Exception as db_exc:
+                st.warning(f"Database browser unavailable: {db_exc}")
+
+        with tabs[9]:
             st.download_button(
                 "Download Daily Watchlist CSV",
                 watchlist.to_csv(index=False).encode("utf-8"),

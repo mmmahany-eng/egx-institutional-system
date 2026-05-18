@@ -11,7 +11,7 @@ LOGS_DIR = BASE_DIR / "logs"
 st.set_page_config(page_title="EGX Institutional System", layout="wide")
 
 st.title("EGX Institutional Trading System v11")
-st.caption("Scheduler-ready + Data Collectors + Data Quality")
+st.caption("Real EGX Universe + Persistent Database + Data Quality")
 
 paths = {
     "watchlist": REPORTS_DIR / "daily_watchlist.csv",
