@@ -1,0 +1,29 @@
+{
+  "sources": [
+    {
+      "name": "manual_csv_imports",
+      "type": "csv_folder",
+      "enabled": true,
+      "path": "data/raw/imports",
+      "notes": "Primary practical source for now. Export CSV from TradingView/Investing and place here."
+    },
+    {
+      "name": "tradingview_export",
+      "type": "manual_export",
+      "enabled": true,
+      "notes": "Use exported daily/intraday CSV. Direct scraping is not implemented."
+    },
+    {
+      "name": "egx_official",
+      "type": "future_adapter",
+      "enabled": false,
+      "notes": "Placeholder for official EGX files/API if available."
+    },
+    {
+      "name": "investing_export",
+      "type": "manual_export",
+      "enabled": true,
+      "notes": "Use CSV export where available."
+    }
+  ]
+}

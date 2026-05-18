@@ -1,0 +1,15 @@
+{
+  "timezone": "Africa/Cairo",
+  "daily_job_time": "15:15",
+  "presession_job_time": "09:15",
+  "intraday_interval_minutes": 5,
+  "market_open": "10:00",
+  "market_close": "14:30",
+  "trading_days": [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday"
+  ]
+}
