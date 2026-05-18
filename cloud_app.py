@@ -17,6 +17,7 @@ from engines.data_quality import DataQuality
 from engines.intraday_engine import IntradayEngine
 from engines.live_session_simulator import LiveSessionSimulator
 from engines.persistent_db import persist_run, init_persistent_db, table_names, read_df, seed_universe
+from engines.tradingview_adapter import normalize_symbol
 
 st.set_page_config(
     page_title="EGX Institutional System Cloud",
@@ -33,34 +34,55 @@ INTRADAY_REQUIRED = ["datetime", "symbol", "open", "high", "low", "close", "volu
 def normalize_daily(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df.columns = [c.strip() for c in df.columns]
-    missing = [c for c in DAILY_REQUIRED if c not in df.columns]
+
+    aliases = {
+        "time": "date", "Time": "date", "Date": "date",
+        "ticker": "symbol", "Ticker": "symbol", "Symbol": "symbol",
+        "Open": "open", "High": "high", "Low": "low", "Close": "close",
+        "Volume": "volume", "Vol": "volume", "Sector": "sector",
+    }
+    df = df.rename(columns={c: aliases.get(c, c) for c in df.columns})
+
+    missing = [c for c in ["date", "symbol", "open", "high", "low", "close", "volume"] if c not in df.columns]
     if missing:
-        raise ValueError(f"Missing daily columns: {missing}")
+        raise ValueError(f"Missing daily/TradingView columns: {missing}")
 
     df["date"] = pd.to_datetime(df["date"])
-    df["symbol"] = df["symbol"].astype(str).str.upper().str.replace("EGX:", "", regex=False)
+    df["symbol"] = df["symbol"].apply(lambda x: normalize_symbol(x, prefix="EGX:"))
 
     for col in ["open", "high", "low", "close", "volume"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
+    if "sector" not in df.columns:
+        df["sector"] = "Unknown"
     df["sector"] = df["sector"].fillna("Unknown").astype(str)
-    return df.sort_values(["symbol", "date"]).reset_index(drop=True)
+    return df[["date", "symbol", "open", "high", "low", "close", "volume", "sector"]].sort_values(["symbol", "date"]).reset_index(drop=True)
 
 def normalize_intraday(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df.columns = [c.strip() for c in df.columns]
-    missing = [c for c in INTRADAY_REQUIRED if c not in df.columns]
+
+    aliases = {
+        "time": "datetime", "Time": "datetime", "Date": "datetime",
+        "ticker": "symbol", "Ticker": "symbol", "Symbol": "symbol",
+        "Open": "open", "High": "high", "Low": "low", "Close": "close",
+        "Volume": "volume", "Vol": "volume",
+        "interval": "timeframe", "Interval": "timeframe", "Timeframe": "timeframe",
+    }
+    df = df.rename(columns={c: aliases.get(c, c) for c in df.columns})
+
+    missing = [c for c in ["datetime", "symbol", "open", "high", "low", "close", "volume", "timeframe"] if c not in df.columns]
     if missing:
-        raise ValueError(f"Missing intraday columns: {missing}")
+        raise ValueError(f"Missing intraday/TradingView columns: {missing}")
 
     df["datetime"] = pd.to_datetime(df["datetime"])
-    df["symbol"] = df["symbol"].astype(str).str.upper().str.replace("EGX:", "", regex=False)
+    df["symbol"] = df["symbol"].apply(lambda x: normalize_symbol(x, prefix="EGX:"))
 
     for col in ["open", "high", "low", "close", "volume"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
 
     df["timeframe"] = df["timeframe"].astype(str)
-    return df.sort_values(["symbol", "timeframe", "datetime"]).reset_index(drop=True)
+    return df[["datetime", "symbol", "open", "high", "low", "close", "volume", "timeframe"]].sort_values(["symbol", "timeframe", "datetime"]).reset_index(drop=True)
 
 def run_daily_engine(daily_df: pd.DataFrame, risk_config: dict):
     df = normalize_daily(daily_df)
