@@ -69,7 +69,25 @@ def run_daily_engine(daily_df: pd.DataFrame, risk_config: dict):
     df = ExplosionEngine(df).add_explosion_features()
 
     seasonality_df = SeasonalityEngine(df).build_monthly_scores()
+    required_seasonality_cols = [
+        "symbol", "month", "avg_return_pct", "win_rate_pct",
+        "explosion_rate_pct", "seasonality_score"
+    ]
+    if seasonality_df is None or seasonality_df.empty:
+        seasonality_df = pd.DataFrame(columns=required_seasonality_cols)
+    else:
+        for col in required_seasonality_cols:
+            if col not in seasonality_df.columns:
+                seasonality_df[col] = 0
+
     dna_df = StockDNAEngine(df).build_dna()
+    if dna_df is None or dna_df.empty:
+        dna_df = pd.DataFrame({
+            "symbol": df["symbol"].drop_duplicates(),
+            "dna_score": 0
+        })
+    elif "dna_score" not in dna_df.columns:
+        dna_df["dna_score"] = 0
 
     latest_date = df["date"].max()
     latest_df = df[df["date"] == latest_date].copy()

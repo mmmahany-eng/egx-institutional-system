@@ -32,7 +32,11 @@ class SeasonalityEngine:
                 "seasonality_score": round(score, 2),
             })
 
-        return pd.DataFrame(rows)
+        columns = [
+            "symbol", "month", "avg_return_pct", "win_rate_pct",
+            "explosion_rate_pct", "seasonality_score"
+        ]
+        return pd.DataFrame(rows, columns=columns)
 
     def get_symbol_month_score(self, symbol: str, month: int) -> float:
         scores = self.build_monthly_scores()
